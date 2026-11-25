@@ -1,4 +1,3 @@
-
 CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
     progress INT DEFAULT 0,
@@ -49,6 +48,17 @@ CREATE TABLE IF NOT EXISTS character_adventures (
     FOREIGN KEY (adventure_id) REFERENCES adventures(id)
 );
 
+CREATE TABLE IF NOT EXISTS bank_transactions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    character_id UUID NOT NULL,
+    type VARCHAR(20) NOT NULL,
+    amount BIGINT,
+    message_url TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (character_id) REFERENCES characters(id) ON DELETE CASCADE
+);
+
 ALTER TABLE adventures 
 ALTER COLUMN id SET DEFAULT gen_random_uuid();
 
@@ -56,8 +66,19 @@ ALTER TABLE characters
 ALTER COLUMN id SET DEFAULT gen_random_uuid();
 
 ALTER TABLE adventures
-ADD COLUMN date DATE;
+ADD COLUMN IF NOT EXISTS date DATE;
 
-CREATE INDEX idx_characters_owner ON characters (owner);
-CREATE INDEX idx_user_adventures_adventure_id ON user_adventures (adventure_id);
-CREATE INDEX idx_character_adventures_adventure_id ON character_adventures (adventure_id);
+ALTER TABLE adventures
+ADD COLUMN IF NOT EXISTS description TEXT;
+
+ALTER TABLE adventures
+ADD COLUMN IF NOT EXISTS type VARCHAR(50);
+
+ALTER TABLE adventures
+ADD COLUMN IF NOT EXISTS master_id TEXT REFERENCES users(id);
+
+CREATE INDEX IF NOT EXISTS idx_characters_owner ON characters (owner);
+CREATE INDEX IF NOT EXISTS idx_user_adventures_adventure_id ON user_adventures (adventure_id);
+CREATE INDEX IF NOT EXISTS idx_character_adventures_adventure_id ON character_adventures (adventure_id);
+CREATE INDEX IF NOT EXISTS idx_adventures_master_id ON adventures (master_id);
+CREATE INDEX IF NOT EXISTS idx_bank_transactions_character_id ON bank_transactions (character_id);

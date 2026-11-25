@@ -9,7 +9,7 @@ from .help_command import CustomHelpCommand
 
 class Bot(AutoShardedBot):
     def __init__(self, prefix: str):
-        super().__init__(prefix, intents=Intents.default(), help_command=CustomHelpCommand())
+        super().__init__(prefix, intents=Intents.all(), help_command=CustomHelpCommand())
         
     async def setup_hook(self):
         _logger = get_logger("bot.setup")

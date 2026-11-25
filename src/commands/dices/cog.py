@@ -1,15 +1,20 @@
-from discord.ext.commands import GroupCog
 from discord import Message
+from discord.ext.commands import GroupCog
 
-import re
+from .dice import roll_expression, starts_with_dice
+from .ui import DiceRollView
 
 class Dices(GroupCog):
     def __init__(self, client) -> None:
         self.client = client
 
-    @GroupCog.listener('on_message')
+    @GroupCog.listener("on_message")
     async def dice_roll(self, msg: Message):
-        if (msg.author.bot): return
-        dice_expression = re.compile(r'([+-]?)\s*(\d+d\d+|\d+|d\d+)', re.IGNORECASE)
-        if not (bool(dice_expression.match(msg.content.strip(), endpos=7))): return
-        matches = dice_expression.search(msg.content)
+        if msg.author.bot: return
+        content = msg.content.strip()
+        if not starts_with_dice(content): return
+        result = roll_expression(content)
+        if not result: return
+        title, expression, body = result
+        await msg.channel.send(view=DiceRollView(msg.author, title, expression, body))
+        await msg.delete()

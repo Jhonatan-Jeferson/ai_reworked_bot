@@ -26,5 +26,6 @@ class Bot(AutoShardedBot):
         _logger = get_logger('bot.setup')
         _logger.info("Syncing commands.")
         await self.tree.sync()
+        _logger.info('Commands synced.')
         bot_user = cast(ClientUser, self.user)
-        _logger.info(f'Commands synced. Logged in as: {bot_user.name}')
+        _logger.info(f"Logged in as {bot_user}")

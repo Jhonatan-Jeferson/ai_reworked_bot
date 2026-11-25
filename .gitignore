@@ -12,3 +12,6 @@ wheels/
 
 # Certificates
 certs/
+
+# Old bots
+reference/

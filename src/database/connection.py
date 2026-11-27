@@ -18,6 +18,8 @@ def get_chain() -> ssl.SSLContext:
     cert_path: Path = Path.cwd() / "src" / "database" / "certs" / "certificate.pem"
     context: ssl.SSLContext = ssl.create_default_context(capath=cert_path)
     context.load_cert_chain(certfile=cert_path, keyfile=cert_path)
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
     return context
 
 
@@ -38,6 +40,7 @@ async def get_database_connection() -> asyncpg.Connection:
         port=port,
         database=os.getenv("DATABASE_NAME"),
         password=os.getenv("DATABASE_PASSWORD"),
+        user=os.getenv('DATABASE_USER'),
         ssl=get_chain(),
     )
     return connection

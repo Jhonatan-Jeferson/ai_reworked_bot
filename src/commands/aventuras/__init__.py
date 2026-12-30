@@ -1,16 +1,17 @@
 """Módulo de comandos de aventuras."""
 
-from discord.ext.commands import AutoShardedBot
-
+from core.bot import Bot
 from core.logger import get_logger
-from database.connection import get_database_connection
-from .cog import AventurasCog
+from database.connection import get_database_pool
+from .cog import AventurasCog, RecompensaCog
 
 
-async def setup(client: AutoShardedBot) -> None:
+async def setup(client: Bot) -> None:
     """Registra o cog de aventuras no bot."""
     _logger = get_logger("Aventuras.setup")
     _logger.info("Loading aventuras cog.")
-    connection = await get_database_connection()
-    await client.add_cog(AventurasCog(client, connection))
-    _logger.info("Loaded Aventuras cog.")
+    pool = await get_database_pool()
+    client.register_database_pool(pool)
+    await client.add_cog(AventurasCog(client, pool))
+    await client.add_cog(RecompensaCog(pool))
+    _logger.info("Loaded aventuras and recompensa cogs.")

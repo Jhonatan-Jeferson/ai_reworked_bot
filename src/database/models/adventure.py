@@ -10,7 +10,7 @@ import asyncpg
 class Adventure:
     """Representa uma aventura disponível no banco de dados.
 
-    :ivar _connection: Conexão compartilhada usada pelas operações do modelo.
+    :ivar _pool: Pool PostgreSQL usado pelas operações do modelo.
     :ivar name: Nome da aventura.
     :ivar description: Descrição ou resumo da aventura.
     :ivar adventure_type: Tipo da aventura (ex: missão, caçada).
@@ -23,7 +23,7 @@ class Adventure:
     """
 
     __table_name__: ClassVar[str] = "adventures"
-    _connection: asyncpg.Connection
+    _pool: asyncpg.Pool
     name: str | None
     description: str | None
     adventure_type: str | None
@@ -36,7 +36,7 @@ class Adventure:
 
     def __init__(
         self,
-        connection: asyncpg.Connection,
+        pool: asyncpg.Pool,
         name: str | None = None,
         description: str | None = None,
         adventure_type: str | None = None,
@@ -47,9 +47,9 @@ class Adventure:
         date: Date | None = None,
         id: UUID | None = None,
     ) -> None:
-        """Inicializa uma aventura associada a uma conexão existente.
+        """Inicializa uma aventura associada a um pool PostgreSQL.
 
-        :param connection: Conexão ativa a ser reutilizada pelo modelo.
+        :param pool: Pool usado pelas operações do modelo.
         :param name: Nome da aventura.
         :param description: Descrição da aventura.
         :param adventure_type: Tipo da aventura (ex: missão, caçada).
@@ -59,7 +59,7 @@ class Adventure:
         :param rewards: Recompensas da aventura.
         :param date: Data da aventura.
         :param id: UUID existente, ou ``None`` para gerar um novo.
-        :type connection: asyncpg.Connection
+        :type pool: asyncpg.Pool
         :type name: str | None
         :type description: str | None
         :type adventure_type: str | None
@@ -72,7 +72,7 @@ class Adventure:
         :return: None
         :rtype: None
         """
-        self._connection = connection
+        self._pool = pool
         self.name = name
         self.description = description
         self.adventure_type = adventure_type
@@ -95,19 +95,19 @@ class Adventure:
 
     @classmethod
     def _from_record(
-        cls, connection: asyncpg.Connection, row: asyncpg.Record
+        cls, pool: asyncpg.Pool, row: asyncpg.Record
     ) -> Self:
         """Cria uma instância a partir de um registro retornado pelo banco.
 
-        :param connection: Conexão ativa a ser associada à instância.
+        :param pool: Pool a ser associado à instância.
         :param row: Registro contendo as colunas de uma aventura.
-        :type connection: asyncpg.Connection
+        :type pool: asyncpg.Pool
         :type row: asyncpg.Record
         :return: Aventura construída com os valores do registro.
         :rtype: Self
         """
         return cls(
-            connection=connection,
+            pool=pool,
             id=row["id"],
             name=row["name"],
             description=row["description"],
@@ -121,18 +121,18 @@ class Adventure:
 
     @classmethod
     async def get_by_date(
-        cls, connection: asyncpg.Connection, adventure_date: Date
+        cls, pool: asyncpg.Pool, adventure_date: Date
     ) -> list[Self]:
         """Busca aventuras pela data.
 
-        :param connection: Conexão ativa com o banco de dados.
+        :param pool: Pool de conexões com o banco de dados.
         :param adventure_date: Data exata a consultar.
-        :type connection: asyncpg.Connection
+        :type pool: asyncpg.Pool
         :type adventure_date: datetime.date
         :return: Aventuras registradas nessa data.
         :rtype: list[Self]
         """
-        rows: list[asyncpg.Record] = await connection.fetch(
+        rows: list[asyncpg.Record] = await pool.fetch(
             """
             SELECT id, name, description, "type", master_id, progression, xp, rewards, date
             FROM adventures
@@ -140,22 +140,22 @@ class Adventure:
             """,
             adventure_date,
         )
-        return [cls._from_record(connection, row) for row in rows]
+        return [cls._from_record(pool, row) for row in rows]
 
     @classmethod
     async def get_by_id(
-        cls, connection: asyncpg.Connection, adventure_id: UUID
+        cls, pool: asyncpg.Pool, adventure_id: UUID
     ) -> Self | None:
         """Busca uma aventura pelo UUID.
 
-        :param connection: Conexão ativa com o banco de dados.
+        :param pool: Pool de conexões com o banco de dados.
         :param adventure_id: UUID da aventura a buscar.
-        :type connection: asyncpg.Connection
+        :type pool: asyncpg.Pool
         :type adventure_id: UUID
         :return: Aventura encontrada ou ``None`` se não existir.
         :rtype: Self | None
         """
-        row: asyncpg.Record | None = await connection.fetchrow(
+        row: asyncpg.Record | None = await pool.fetchrow(
             """
             SELECT id, name, description, "type", master_id, progression, xp, rewards, date
             FROM adventures
@@ -163,22 +163,22 @@ class Adventure:
             """,
             adventure_id,
         )
-        return cls._from_record(connection, row) if row else None
+        return cls._from_record(pool, row) if row else None
 
     @classmethod
-    async def get_by_name(cls, connection: asyncpg.Connection, name: str) -> list[Self]:
+    async def get_by_name(cls, pool: asyncpg.Pool, name: str) -> list[Self]:
         """Busca aventuras cujo nome contenha o texto informado.
 
         A comparação não diferencia maiúsculas de minúsculas.
 
-        :param connection: Conexão ativa com o banco de dados.
+        :param pool: Pool de conexões com o banco de dados.
         :param name: Texto a procurar no nome da aventura.
-        :type connection: asyncpg.Connection
+        :type pool: asyncpg.Pool
         :type name: str
         :return: Aventuras com nome correspondente.
         :rtype: list[Self]
         """
-        rows: list[asyncpg.Record] = await connection.fetch(
+        rows: list[asyncpg.Record] = await pool.fetch(
             """
             SELECT id, name, description, "type", master_id, progression, xp, rewards, date
             FROM adventures
@@ -186,22 +186,22 @@ class Adventure:
             """,
             name,
         )
-        return [cls._from_record(connection, row) for row in rows]
+        return [cls._from_record(pool, row) for row in rows]
 
     @classmethod
     async def get_by_master_id(
-        cls, connection: asyncpg.Connection, master_id: str
+        cls, pool: asyncpg.Pool, master_id: str
     ) -> list[Self]:
         """Busca aventuras mestradas por um determinado usuário.
 
-        :param connection: Conexão ativa com o banco de dados.
+        :param pool: Pool de conexões com o banco de dados.
         :param master_id: Identificador do usuário mestre.
-        :type connection: asyncpg.Connection
+        :type pool: asyncpg.Pool
         :type master_id: str
         :return: Aventuras mestradas pelo usuário.
         :rtype: list[Self]
         """
-        rows: list[asyncpg.Record] = await connection.fetch(
+        rows: list[asyncpg.Record] = await pool.fetch(
             """
             SELECT id, name, description, "type", master_id, progression, xp, rewards, date
             FROM adventures
@@ -209,7 +209,7 @@ class Adventure:
             """,
             master_id,
         )
-        return [cls._from_record(connection, row) for row in rows]
+        return [cls._from_record(pool, row) for row in rows]
 
     async def save(self) -> None:
         """Insere ou atualiza esta aventura no banco de dados.
@@ -221,7 +221,7 @@ class Adventure:
         :raises RuntimeError: Se a consulta não retornar o identificador.
         :raises asyncpg.PostgresError: Se a operação falhar no banco de dados.
         """
-        row: asyncpg.Record | None = await self._connection.fetchrow(
+        row: asyncpg.Record | None = await self._pool.fetchrow(
             """
             INSERT INTO adventures (
                 id, name, description, "type", master_id, progression, xp, rewards, date

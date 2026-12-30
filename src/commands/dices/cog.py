@@ -1,14 +1,14 @@
 from discord import Message
-from discord.ext.commands import GroupCog
+from discord.ext.commands import Cog
 
 from .dice import roll_expression, starts_with_dice
 from .ui import DiceRollView
 
-class Dices(GroupCog):
+class Dices(Cog):
     def __init__(self, client) -> None:
         self.client = client
 
-    @GroupCog.listener("on_message")
+    @Cog.listener("on_message")
     async def dice_roll(self, msg: Message):
         if msg.author.bot: return
         content = msg.content.strip()

@@ -12,4 +12,5 @@ dependencies = [
 [dependency-groups]
 dev = [
     "python-dotenv>=1.2.4",
+    "pymongo>=4.11.0",
 ]

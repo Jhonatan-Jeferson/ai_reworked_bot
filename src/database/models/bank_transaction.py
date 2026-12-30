@@ -10,7 +10,7 @@ import asyncpg
 class BankTransaction:
     """Representa uma movimentação financeira de um personagem para extrato.
 
-    :ivar _connection: Conexão compartilhada usada pelas operações do modelo.
+    :ivar _pool: Pool PostgreSQL usado pelas operações do modelo.
     :ivar character_id: UUID do personagem associado à transação.
     :ivar transaction_type: Tipo de operação (deposito, saque, etc.).
     :ivar amount: Quantia movimentada (em peças de cobre).
@@ -20,7 +20,7 @@ class BankTransaction:
     """
 
     __table_name__: ClassVar[str] = "bank_transactions"
-    _connection: asyncpg.Connection
+    _pool: asyncpg.Pool
     character_id: UUID
     transaction_type: str
     amount: int | None
@@ -30,7 +30,7 @@ class BankTransaction:
 
     def __init__(
         self,
-        connection: asyncpg.Connection,
+        pool: asyncpg.Pool,
         character_id: UUID,
         transaction_type: str,
         amount: int | None = None,
@@ -38,16 +38,16 @@ class BankTransaction:
         id: UUID | None = None,
         created_at: DateTime | None = None,
     ) -> None:
-        """Inicializa uma transação associada a uma conexão existente.
+        """Inicializa uma transação associada a um pool PostgreSQL.
 
-        :param connection: Conexão ativa a ser reutilizada pelo modelo.
+        :param pool: Pool usado pelas operações do modelo.
         :param character_id: UUID do personagem.
         :param transaction_type: Tipo de transação bancária (deposito, saque, etc.).
         :param amount: Valor em peças de cobre (ou None em operações como renomear).
         :param message_url: Link da mensagem no Discord.
         :param id: UUID existente, ou ``None`` para gerar um novo.
         :param created_at: Data e hora do registro, ou ``None`` para usar o momento atual.
-        :type connection: asyncpg.Connection
+        :type pool: asyncpg.Pool
         :type character_id: UUID
         :type transaction_type: str
         :type amount: int | None
@@ -57,7 +57,7 @@ class BankTransaction:
         :return: None
         :rtype: None
         """
-        self._connection = connection
+        self._pool = pool
         self.character_id = character_id
         self.transaction_type = transaction_type
         self.amount = amount
@@ -77,19 +77,19 @@ class BankTransaction:
 
     @classmethod
     def _from_record(
-        cls, connection: asyncpg.Connection, row: asyncpg.Record
+        cls, pool: asyncpg.Pool, row: asyncpg.Record
     ) -> Self:
         """Cria uma instância a partir de um registro retornado pelo banco.
 
-        :param connection: Conexão ativa a ser associada à instância.
+        :param pool: Pool a ser associado à instância.
         :param row: Registro contendo as colunas de uma transação.
-        :type connection: asyncpg.Connection
+        :type pool: asyncpg.Pool
         :type row: asyncpg.Record
         :return: Transação construída com os valores do registro.
         :rtype: Self
         """
         return cls(
-            connection=connection,
+            pool=pool,
             id=row["id"],
             character_id=row["character_id"],
             transaction_type=row["type"],
@@ -100,18 +100,18 @@ class BankTransaction:
 
     @classmethod
     async def get_by_id(
-        cls, connection: asyncpg.Connection, transaction_id: UUID
+        cls, pool: asyncpg.Pool, transaction_id: UUID
     ) -> Self | None:
         """Busca uma transação pelo UUID.
 
-        :param connection: Conexão ativa com o banco de dados.
+        :param pool: Pool de conexões com o banco de dados.
         :param transaction_id: UUID da transação a buscar.
-        :type connection: asyncpg.Connection
+        :type pool: asyncpg.Pool
         :type transaction_id: UUID
         :return: Transação encontrada ou ``None`` se não existir.
         :rtype: Self | None
         """
-        row: asyncpg.Record | None = await connection.fetchrow(
+        row: asyncpg.Record | None = await pool.fetchrow(
             """
             SELECT id, character_id, "type", amount, message_url, created_at
             FROM bank_transactions
@@ -119,24 +119,27 @@ class BankTransaction:
             """,
             transaction_id,
         )
-        return cls._from_record(connection, row) if row else None
+        return cls._from_record(pool, row) if row else None
 
     @classmethod
     async def get_by_character_id(
-        cls, connection: asyncpg.Connection, character_id: UUID, limit: int = 30
+        cls,
+        pool: asyncpg.Pool,
+        character_id: UUID,
+        limit: int | None = 30,
     ) -> list[Self]:
-        """Lista as transações de um personagem ordenadas da mais recente para a mais antiga.
+        """Lista as transações de um personagem da mais recente para a mais antiga.
 
-        :param connection: Conexão ativa com o banco de dados.
+        :param pool: Pool de conexões com o banco de dados.
         :param character_id: UUID do personagem.
-        :param limit: Limite máximo de transações retornadas.
-        :type connection: asyncpg.Connection
+        :param limit: Limite máximo de transações; ``None`` retorna todas.
+        :type pool: asyncpg.Pool
         :type character_id: UUID
         :type limit: int
         :return: Lista de transações do personagem.
         :rtype: list[Self]
         """
-        rows: list[asyncpg.Record] = await connection.fetch(
+        rows: list[asyncpg.Record] = await pool.fetch(
             """
             SELECT id, character_id, "type", amount, message_url, created_at
             FROM bank_transactions
@@ -147,7 +150,7 @@ class BankTransaction:
             character_id,
             limit,
         )
-        return [cls._from_record(connection, row) for row in rows]
+        return [cls._from_record(pool, row) for row in rows]
 
     async def save(self) -> None:
         """Insere ou atualiza esta transação no banco de dados.
@@ -159,7 +162,7 @@ class BankTransaction:
         :raises RuntimeError: Se a consulta não retornar os campos gerados.
         :raises asyncpg.PostgresError: Se a operação falhar no banco de dados.
         """
-        row: asyncpg.Record | None = await self._connection.fetchrow(
+        row: asyncpg.Record | None = await self._pool.fetchrow(
             """
             INSERT INTO bank_transactions (
                 id, character_id, "type", amount, message_url, created_at

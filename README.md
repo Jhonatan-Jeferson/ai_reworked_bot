@@ -12,15 +12,20 @@ O projeto encontra-se atualmente em uma fase de **reestruturação arquitetural 
 
 - 👤 **Gestão de Usuários e Jogadores:**
   - Controle de progresso individual de cada participante na comunidade.
-  - Limite dinâmico de fichas por usuário (`max_chars`).
 
 - 📜 **Fichas e Personagens:**
   - Cadastro completo de personagens com nome, classe, espécie, imagem/avatar, experiência (XP) acumulada e inventário financeiro/moedas.
   - Modelagem relacional e persistente, permitindo que cada jogador gerencie seus próprios personagens.
+  - Comandos diretos: `/fichas criar`, `/fichas depositar`, `/fichas sacar`, `/fichas excluir` e `/fichas imagem`.
+  - Painel de gerenciamento: `/fichas gerenciar`, com histórico de aventuras, extrato bancário paginado e lançamentos de PA com descrição e data retroativa.
+  - Ajustes avulsos de PA e XP também aparecem nos históricos correspondentes, mesmo sem vínculo com uma aventura.
+  - Consulta administrativa: `/fichas consultar`, para visualizar perfil, fichas, históricos e extrato de outro membro e registrar ajustes retroativos de PA.
+  - Nos comandos diretos, informe o número da ficha na ordem exibida no painel, começando em 1.
 
 - 🗺️ **Sistema de Aventuras e Sessões:**
   - Registro de aventuras com data, nível de progressão, pontos de experiência e recompensas.
   - Vínculo n:n entre usuários/personagens e aventuras participadas (`user_adventures` e `character_adventures`), rastreando histórico e bonificações extras de XP e progresso.
+  - O comando `/recompensa` publica uma aventura; os botões **Joguei** e **Mestrei** registram a ficha no histórico e aplicam XP e PA.
 
 - 🎲 **Módulos de Mesa e Dados:**
   - Estrutura modular para comandos de rolagem de dados (`dices`), progressão de fichas e sistema bancário/econômico.

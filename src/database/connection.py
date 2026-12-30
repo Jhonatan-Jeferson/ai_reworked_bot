@@ -44,3 +44,20 @@ async def get_database_connection() -> asyncpg.Connection:
         ssl=get_chain(),
     )
     return connection
+
+
+async def get_database_pool() -> asyncpg.Pool:
+    """Cria um pool que mantém no máximo uma conexão PostgreSQL."""
+    port_value: str | None = os.getenv("DATABASE_PORT")
+    port: int | None = int(port_value) if port_value else None
+    return await asyncpg.create_pool(
+        host=os.getenv("DATABASE_HOST"),
+        port=port,
+        database=os.getenv("DATABASE_NAME"),
+        password=os.getenv("DATABASE_PASSWORD"),
+        user=os.getenv("DATABASE_USER"),
+        ssl=get_chain(),
+        min_size=0,
+        max_size=1,
+        max_inactive_connection_lifetime=300,
+    )
